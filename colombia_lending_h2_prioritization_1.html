@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Colombia Lending — H2 Feature Prioritization</title>
+<style>
+:root {
+  --nu-purple: #820AD1;
+  --nu-dark: #1a1a2e;
+  --bg: #f0eff4;
+  --card: #ffffff;
+  --border: #e2e2e8;
+  --text: #1a1a2e;
+  --text-2: #5a5a72;
+  --text-3: #9898a8;
+  --p1: #7c3aed; --p2: #2563eb; --p3: #059669; --p4: #d97706; --p5: #9ca3af;
+  --high-bg: #dcfce7; --high-c: #15803d;
+  --med-bg: #fef9c3; --med-c: #a16207;
+  --low-bg: #f1f5f9; --low-c: #64748b;
+  --drag-bg: #f5f0ff;
+  --row-hover: #faf9ff;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5; padding: 24px 20px 40px; }
+
+/* HEADER */
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+.page-header h1 { font-size: 19px; font-weight: 800; color: var(--nu-dark); }
+.page-header .sub { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+.nu-badge { background: var(--nu-purple); color: white; font-size: 11px; font-weight: 700; padding: 4px 11px; border-radius: 20px; white-space: nowrap; }
+
+/* TOOLBAR */
+.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.toolbar label { font-size: 10px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.5px; margin-right: 2px; }
+.toolbar select { padding: 5px 22px 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239898a8'/%3E%3C/svg%3E") no-repeat right 7px center; appearance: none; color: var(--text); cursor: pointer; }
+.toolbar select:focus { outline: 2px solid var(--nu-purple); }
+.btn { padding: 6px 13px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; transition: opacity 0.15s; display: inline-flex; align-items: center; gap: 5px; }
+.btn:hover { opacity: 0.85; }
+.btn-add { background: var(--nu-purple); color: white; margin-left: auto; }
+.btn-export { background: var(--nu-dark); color: white; }
+.count-bar { font-size: 11px; color: var(--text-3); margin-bottom: 8px; }
+
+/* LEGEND */
+.legend { display: flex; gap: 14px; flex-wrap: wrap; background: white; border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; margin-bottom: 14px; align-items: center; }
+.leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); }
+.leg-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.leg-sep { width: 1px; height: 14px; background: var(--border); margin: 0 4px; }
+.drag-hint { font-size: 10px; color: var(--text-3); margin-left: auto; display: flex; align-items: center; gap: 4px; }
+
+/* TABLE WRAPPER */
+.table-wrap { background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+table { width: 100%; border-collapse: collapse; }
+thead th { background: var(--nu-dark); color: rgba(255,255,255,0.88); padding: 9px 11px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; white-space: nowrap; text-align: left; border-right: 1px solid rgba(255,255,255,0.07); }
+thead th:last-child { border-right: none; }
+thead .th-drag { width: 28px; }
+thead .th-pri { width: 54px; }
+thead .th-effort { width: 110px; }
+thead .th-impact { width: 90px; }
+thead .th-actions { width: 50px; text-align: center; }
+
+tbody tr { border-bottom: 1px solid var(--border); transition: background 0.12s; cursor: grab; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--row-hover); }
+tbody tr.dragging { opacity: 0.4; background: var(--drag-bg); }
+tbody tr.drag-over { border-top: 2px solid var(--nu-purple); background: var(--drag-bg); }
+
+td { padding: 9px 11px; vertical-align: top; }
+.td-drag { cursor: grab; color: var(--text-3); font-size: 15px; text-align: center; padding: 9px 6px; user-select: none; }
+.td-drag:hover { color: var(--nu-purple); }
+
+/* PRIORITY STRIPE */
+.pri-stripe { border-left: 3px solid var(--p5); }
+.pri-stripe[data-p="1"] { border-left-color: var(--p1); }
+.pri-stripe[data-p="2"] { border-left-color: var(--p2); }
+.pri-stripe[data-p="3"] { border-left-color: var(--p3); }
+.pri-stripe[data-p="4"] { border-left-color: var(--p4); }
+
+/* INLINE EDITING */
+.editable { cursor: text; border-radius: 4px; transition: background 0.12s; min-height: 20px; }
+.editable:hover { background: #f5f0ff22; }
+.editable:focus { outline: 2px solid var(--nu-purple); background: white; border-radius: 4px; }
+.cell-name { font-weight: 600; font-size: 12px; }
+.cell-pain, .cell-reason, .cell-evidence { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+
+/* SELECT CELLS */
+.sel-wrap { position: relative; }
+.inline-select { width: 100%; padding: 4px 22px 4px 7px; border: 1px solid transparent; border-radius: 5px; font-size: 12px; font-weight: 600; appearance: none; cursor: pointer; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath d='M0 0l4.5 5L9 0z' fill='%239898a8'/%3E%3C/svg%3E") no-repeat right 6px center; transition: border-color 0.12s; }
+.inline-select:hover, .inline-select:focus { border-color: var(--nu-purple); outline: none; background-color: white; }
+
+/* PRIORITY SELECT COLORS */
+.pri-sel[data-v="1"] { color: var(--p1); }
+.pri-sel[data-v="2"] { color: var(--p2); }
+.pri-sel[data-v="3"] { color: var(--p3); }
+.pri-sel[data-v="4"] { color: var(--p4); }
+.pri-sel[data-v="5"] { color: var(--p5); }
+
+/* THEME TAG */
+.theme-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.t-pay { background: #ede9fe; color: #5b21b6; }
+.t-late { background: #fee2e2; color: #991b1b; }
+.t-flow { background: #dbeafe; color: #1e40af; }
+.t-conv { background: #d1fae5; color: #065f46; }
+.t-comm { background: #fef3c7; color: #92400e; }
+
+/* THEME SELECT */
+.theme-select-wrap select { font-size: 11px; font-weight: 700; padding: 2px 20px 2px 7px; border-radius: 10px; border: none; appearance: none; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath d='M0 0l4.5 5L9 0z' fill='%23555'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 5px center; }
+.theme-select-wrap select.t-pay { background-color: #ede9fe; color: #5b21b6; }
+.theme-select-wrap select.t-late { background-color: #fee2e2; color: #991b1b; }
+.theme-select-wrap select.t-flow { background-color: #dbeafe; color: #1e40af; }
+.theme-select-wrap select.t-conv { background-color: #d1fae5; color: #065f46; }
+.theme-select-wrap select.t-comm { background-color: #fef3c7; color: #92400e; }
+
+/* IMPACT TAG */
+.impact-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.i-high { background: var(--high-bg); color: var(--high-c); }
+.i-med { background: var(--med-bg); color: var(--med-c); }
+.i-low { background: var(--low-bg); color: var(--low-c); }
+.impact-select-wrap select { font-size: 11px; font-weight: 700; padding: 2px 20px 2px 7px; border-radius: 10px; border: none; appearance: none; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath d='M0 0l4.5 5L9 0z' fill='%23555'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 5px center; }
+.impact-select-wrap select.i-high { background-color: var(--high-bg); color: var(--high-c); }
+.impact-select-wrap select.i-med { background-color: var(--med-bg); color: var(--med-c); }
+.impact-select-wrap select.i-low { background-color: var(--low-bg); color: var(--low-c); }
+
+/* DELETE BUTTON */
+.btn-del { background: none; border: none; cursor: pointer; color: #ccc; font-size: 16px; padding: 2px 5px; border-radius: 4px; transition: color 0.15s, background 0.15s; display: block; margin: 0 auto; }
+.btn-del:hover { color: #ef4444; background: #fee2e2; }
+
+/* EFFORT INPUT */
+.effort-input { width: 100%; padding: 4px 7px; border: 1px solid var(--border); border-radius: 5px; font-size: 11px; color: var(--text); background: var(--bg); font-family: inherit; }
+.effort-input:focus { outline: 2px solid var(--nu-purple); border-color: transparent; background: white; }
+.effort-input::placeholder { color: var(--text-3); font-style: italic; }
+
+/* MODAL */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: white; border-radius: 12px; padding: 24px; width: 560px; max-width: 95vw; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+.modal h2 { font-size: 16px; font-weight: 700; margin-bottom: 18px; color: var(--nu-dark); }
+.form-row { margin-bottom: 14px; }
+.form-row label { display: block; font-size: 11px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 5px; }
+.form-row input, .form-row textarea, .form-row select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; color: var(--text); }
+.form-row textarea { resize: vertical; min-height: 72px; }
+.form-row input:focus, .form-row textarea:focus, .form-row select:focus { outline: 2px solid var(--nu-purple); border-color: transparent; }
+.form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.btn-cancel { background: #f1f1f4; color: var(--text-2); }
+.btn-save { background: var(--nu-purple); color: white; }
+
+/* TOAST */
+.toast { position: fixed; bottom: 24px; right: 24px; background: var(--nu-dark); color: white; padding: 10px 16px; border-radius: 8px; font-size: 12px; font-weight: 600; z-index: 999; opacity: 0; transform: translateY(10px); transition: all 0.25s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div>
+    <h1>🇨🇴 Colombia Lending — H2 Feature Prioritization</h1>
+    <div class="sub">New Markets Colombia Lending · June 2026 · Click any cell to edit · Drag rows to reorder</div>
+  </div>
+  <span class="nu-badge">Nubank Internal</span>
+</div>
+
+<div class="legend">
+  <span style="font-size:10px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:0.4px">Priority</span>
+  <span class="leg-item"><span class="leg-dot" style="background:var(--p1)"></span>P1 — Do First</span>
+  <span class="leg-item"><span class="leg-dot" style="background:var(--p2)"></span>P2 — H2 Core</span>
+  <span class="leg-item"><span class="leg-dot" style="background:var(--p3)"></span>P3 — Important</span>
+  <span class="leg-item"><span class="leg-dot" style="background:var(--p4)"></span>P4 — Backlog</span>
+  <span class="leg-item"><span class="leg-dot" style="background:var(--p5)"></span>P5 — Explore</span>
+  <span class="leg-sep"></span>
+  <span class="drag-hint">⠿ Drag rows to reorder &nbsp;|&nbsp; Click any cell to edit</span>
+</div>
+
+<div class="toolbar">
+  <label>Filter</label>
+  <select id="filterTheme" onchange="renderTable()">
+    <option value="">All Themes</option>
+    <option value="Payment Awareness">Payment Awareness</option>
+    <option value="Late Impact Awareness">Late Impact Awareness</option>
+    <option value="Improved Flow">Improved Flow</option>
+    <option value="Conversion">Conversion</option>
+    <option value="Comms & Notifications">Comms & Notifications</option>
+  </select>
+  <select id="filterPriority" onchange="renderTable()">
+    <option value="">All Priorities</option>
+    <option value="1">P1</option>
+    <option value="2">P2</option>
+    <option value="3">P3</option>
+    <option value="4">P4</option>
+    <option value="5">P5</option>
+  </select>
+  <select id="filterImpact" onchange="renderTable()">
+    <option value="">All Impact</option>
+    <option value="High">High</option>
+    <option value="Medium">Medium</option>
+    <option value="Low">Low</option>
+  </select>
+  <button class="btn btn-export" onclick="exportCSV()">⬇ Export CSV</button>
+  <button class="btn btn-add" onclick="openAddModal()">+ Add Item</button>
+</div>
+<div class="count-bar" id="countBar"></div>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th class="th-drag"></th>
+      <th class="th-pri">Priority</th>
+      <th>Proposal</th>
+      <th>Theme</th>
+      <th>Pain Point & Rationale</th>
+      <th class="th-impact">Impact</th>
+      <th class="th-effort">Dev Effort</th>
+      <th class="th-actions">Del</th>
+    </tr>
+  </thead>
+  <tbody id="tableBody"></tbody>
+</table>
+</div>
+
+<!-- ADD / EDIT MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle">Add New Item</h2>
+    <div class="form-row-2">
+      <div class="form-row">
+        <label>Priority</label>
+        <select id="mPriority">
+          <option value="1">P1 — Do First</option>
+          <option value="2">P2 — H2 Core</option>
+          <option value="3">P3 — Important</option>
+          <option value="4">P4 — Backlog</option>
+          <option value="5">P5 — Explore</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Impact</label>
+        <select id="mImpact">
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Proposal Name</label>
+      <input type="text" id="mProposal" placeholder="Short name for the feature or initiative" />
+    </div>
+    <div class="form-row">
+      <label>Theme</label>
+      <select id="mTheme">
+        <option value="Payment Awareness">Payment Awareness</option>
+        <option value="Late Impact Awareness">Late Impact Awareness</option>
+        <option value="Improved Flow">Improved Flow</option>
+        <option value="Conversion">Conversion</option>
+        <option value="Comms & Notifications">Comms & Notifications</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Pain Point</label>
+      <textarea id="mPain" placeholder="What problem does this solve? What friction or gap exists today?"></textarea>
+    </div>
+    <div class="form-row">
+      <label>Value / Impact Rationale</label>
+      <textarea id="mReason" placeholder="Why does this matter? What's the expected outcome?" style="min-height:56px"></textarea>
+    </div>
+    <div class="form-row">
+      <label>Dev Effort</label>
+      <input type="text" id="mEffort" placeholder="e.g. S / M / L / XL or story points" />
+    </div>
+    <div class="form-row">
+      <label>Research Evidence</label>
+      <input type="text" id="mEvidence" placeholder="e.g. Participant #1, In-flight experiment, UX research" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-save" onclick="saveModal()">Save Item</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+let DATA = [
+  // P1 — DO FIRST
+  {id:1, priority:1, proposal:"New Preventative Comms (7–10 Days Early)", theme:"Comms & Notifications",
+   pain:"Only 3-day advance notice is too short. Customers need more runway to arrange funds, especially informal workers with irregular pay cycles.",
+   reason:"In-flight experiment — low incremental effort to extend the window; directly measurable impact on on-time payment rates.",
+   impact:"High", effort:"", evidence:"In-flight experiment"},
+  {id:2, priority:1, proposal:"Collections Push Notifications (In-App)", theme:"Comms & Notifications",
+   pain:"Collections comms are email-only, which is inefficient. Customers in mora aren't being reached through the right channel.",
+   reason:"Direct impact on repayment rates; improves collections funnel; leverages existing push infrastructure already in place.",
+   impact:"High", effort:"", evidence:"Collections alignment, Research notes"},
+  {id:3, priority:1, proposal:"Homepage: Due Date Countdown", theme:"Payment Awareness",
+   pain:"No ambient awareness of upcoming due date on home screen. Customers miss due dates because they don't check push or email.",
+   reason:"Passive awareness mechanism that reaches customers regardless of notification engagement rate. Covers delivery issue gap.",
+   impact:"High", effort:"", evidence:"Research synthesis, Delivery issue reports"},
+  {id:4, priority:1, proposal:"Homepage: Late Day Countup Banner", theme:"Late Impact Awareness",
+   pain:"Once a loan goes late, customers have no visibility into how many days overdue they are. Urgency is not communicated at all.",
+   reason:"Creates urgency and drives repayment action; complements collections push notifications; high visibility placement.",
+   impact:"High", effort:"", evidence:"Research synthesis"},
+  {id:5, priority:1, proposal:"Client Research UX Enhancements (Bundle)", theme:"Improved Flow",
+   pain:"Multiple friction points identified in June 2026 CO in-person research week: simulator UX, tasa display, date selection, payment marketing screen.",
+   reason:"Addresses the most critical usability gaps identified directly from customers who went late. Four sub-items below.",
+   impact:"High", effort:"", evidence:"CO Research Week June 2026, Multiple participants"},
+  {id:6, priority:1, proposal:"  ↳ Simulator CTAs: Gray → Purple", theme:"Improved Flow",
+   pain:"Gray variable buttons in simulator look disabled — customers don't realize they can change cuotas or principal and proceed with defaults.",
+   reason:"Single biggest UX failure observed across all research sessions. Directly linked to delinquency from mismatched loan terms.",
+   impact:"High", effort:"", evidence:"Participant #1, Prototype feedback, Multiple interviews"},
+  {id:7, priority:1, proposal:"  ↳ Add Mes Vencido to Simulator", theme:"Improved Flow",
+   pain:"Annual rate (e.g. 48%) is unintuitive. Colombian customers understand credit rates in monthly terms (mes vencido).",
+   reason:"Transparency and trust improvement. Aligns with Colombian financial literacy norms. Display-only change — very low build effort.",
+   impact:"Medium", effort:"", evidence:"User research, CO market knowledge"},
+  {id:8, priority:1, proposal:"  ↳ Date Selection Acknowledgement Module", theme:"Improved Flow",
+   pain:"Customers skip past date selection without making an informed choice. Many don't realize they cannot change the date after hiring.",
+   reason:"Intentional pause reduces downstream payment friction. Customers said they appreciated the confirmation moment in research.",
+   impact:"Medium", effort:"", evidence:"Participant #1, UX research"},
+  {id:9, priority:1, proposal:"  ↳ Marketing Screen: Add Payment Type Diversity", theme:"Payment Awareness",
+   pain:"Marketing screen doesn't communicate that multiple payment types (abonos, parciales, otro valor) are available. Customers are unaware.",
+   reason:"Sets correct expectations pre-hiring; may reduce confusion and partial payment avoidance post-hire.",
+   impact:"Medium", effort:"", evidence:"User research, Product notes"},
+  {id:10, priority:1, proposal:"Global Action: Pagar Préstamo", theme:"Payment Awareness",
+   pain:"No persistent global action to pay a loan — only accessible by scrolling to the widget. Customers miss payments because access is buried.",
+   reason:"High accessibility win; directly reduces missed payments; contained scope and low risk change.",
+   impact:"High", effort:"", evidence:"Participant #1, Product notes"},
+  // P2 — H2 CORE
+  {id:11, priority:2, proposal:"Credit Card Block Warning", theme:"Late Impact Awareness",
+   pain:"No advance warning that credit card is about to be blocked. Customers discover this at point of use — creates strong negative NPS moment.",
+   reason:"Strong trust and NPS impact. Customer frustration when blindsided. Relatively contained build scope.",
+   impact:"High", effort:"", evidence:"Participant #1"},
+  // P3
+  {id:12, priority:3, proposal:"Installment Selection Flow Redesign", theme:"Improved Flow",
+   pain:"Flow leads with total amount, not monthly affordability. Customers hire loans they can't sustain, driving delinquency and roll rates.",
+   reason:"High long-term portfolio health impact. Complex to design and implement correctly. Requires underwriting policy alignment.",
+   impact:"High", effort:"", evidence:"Participant #1, Research synthesis, Roll rate data"},
+  {id:13, priority:3, proposal:"Payment CTA Clarity (Abonos / Parciales)", theme:"Payment Awareness",
+   pain:"Customers don't know 'Pagar' supports partial payments or abonos. Hidden functionality leads to full payment skips.",
+   reason:"Reduces confusion; increases partial payment behavior from customers facing cash flow issues.",
+   impact:"Medium", effort:"", evidence:"Product notes, UX research"},
+  {id:14, priority:3, proposal:"Credit Bureau Impact Transparency", theme:"Late Impact Awareness",
+   pain:"No in-app explanation of credit bureau consequences if loan is unpaid past 30 days. Customers underestimate long-term damage.",
+   reason:"Motivates repayment by making consequences concrete; supports responsible lending positioning.",
+   impact:"Medium", effort:"", evidence:"Research notes"},
+  // P4
+  {id:15, priority:4, proposal:"Global Action Hiring: Add Max Principal + Rewording", theme:"Conversion",
+   pain:"Customers don't know their max principal upfront and may abandon the simulator assuming it won't meet their needs.",
+   reason:"Reduces hiring drop-off from uncertainty. Quick conversion win with limited engineering scope.",
+   impact:"Medium", effort:"", evidence:"Product notes, Conversion analysis"},
+  {id:16, priority:4, proposal:"Simulator: Capital vs Interest Split", theme:"Improved Flow",
+   pain:"Total loan amount shown without breakdown. Customers don't understand how much they're paying in interest.",
+   reason:"Transparency improvement. Supports responsible lending perception. Contained display change.",
+   impact:"Medium", effort:"", evidence:"Misc notes, User feedback"},
+  // P5
+  {id:17, priority:5, proposal:"Microloan Cuota Experiment (3 / 6 Months)", theme:"Comms & Notifications",
+   pain:"Only 12 and 24-month terms available. Shorter terms could reduce credit risk and promote responsible lending habits.",
+   reason:"Portfolio quality impact potential. Requires underwriting policy change and experiment design infrastructure.",
+   impact:"Medium", effort:"", evidence:"Underwriting policy notes"},
+];
+
+let nextId = 18;
+let dragSrcIdx = null;
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+const THEME_CLASS = {
+  "Payment Awareness":"t-pay","Late Impact Awareness":"t-late",
+  "Improved Flow":"t-flow","Conversion":"t-conv","Comms & Notifications":"t-comm"
+};
+const PRI_COLORS = {1:"#7c3aed",2:"#2563eb",3:"#059669",4:"#d97706",5:"#9ca3af"};
+const IMP_CLASS = {High:"i-high",Medium:"i-med",Low:"i-low"};
+
+function pColor(p){ return PRI_COLORS[p]||"#9ca3af"; }
+function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function getFiltered(){
+  const tf = document.getElementById("filterTheme").value;
+  const pf = document.getElementById("filterPriority").value;
+  const imp = document.getElementById("filterImpact").value;
+  return DATA.filter(r =>
+    (!tf || r.theme===tf) &&
+    (!pf || String(r.priority)===pf) &&
+    (!imp || r.impact===imp)
+  );
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function renderTable(){
+  const rows = getFiltered();
+  document.getElementById("countBar").textContent =
+    `Showing ${rows.length} of ${DATA.length} items`;
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = "";
+  rows.forEach((item, visIdx) => {
+    const dataIdx = DATA.indexOf(item);
+    const tr = document.createElement("tr");
+    tr.className = `pri-stripe`;
+    tr.setAttribute("data-p", item.priority);
+    tr.setAttribute("draggable","true");
+    tr.dataset.id = item.id;
+
+    // Drag handle
+    const tdDrag = document.createElement("td");
+    tdDrag.className = "td-drag"; tdDrag.textContent = "⠿";
+    tr.appendChild(tdDrag);
+
+    // Priority select
+    const tdPri = document.createElement("td");
+    const priSel = document.createElement("select");
+    priSel.className = "inline-select pri-sel";
+    priSel.setAttribute("data-v", item.priority);
+    [1,2,3,4,5].forEach(v => {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = `P${v}`; if(v===item.priority) o.selected=true;
+      priSel.appendChild(o);
+    });
+    priSel.addEventListener("change", e => {
+      item.priority = parseInt(e.target.value);
+      e.target.setAttribute("data-v", item.priority);
+      tr.setAttribute("data-p", item.priority);
+      showToast("Priority updated");
+    });
+    tdPri.appendChild(priSel);
+    tr.appendChild(tdPri);
+
+    // Proposal + pain (combined editable)
+    const tdProp = document.createElement("td");
+    tdProp.style.minWidth = "180px";
+    const nameDiv = document.createElement("div");
+    nameDiv.className = "cell-name editable"; nameDiv.contentEditable = true;
+    nameDiv.textContent = item.proposal;
+    nameDiv.addEventListener("blur", e => { item.proposal = e.target.textContent.trim(); });
+    tdProp.appendChild(nameDiv);
+    tr.appendChild(tdProp);
+
+    // Theme select
+    const tdTheme = document.createElement("td");
+    const themeWrap = document.createElement("div");
+    themeWrap.className = "theme-select-wrap";
+    const themeSel = document.createElement("select");
+    themeSel.className = THEME_CLASS[item.theme]||"t-pay";
+    const themes = ["Payment Awareness","Late Impact Awareness","Improved Flow","Conversion","Comms & Notifications"];
+    themes.forEach(t => {
+      const o = document.createElement("option");
+      o.value=t; o.textContent=t; if(t===item.theme) o.selected=true;
+      themeSel.appendChild(o);
+    });
+    themeSel.addEventListener("change", e => {
+      item.theme = e.target.value;
+      e.target.className = THEME_CLASS[item.theme]||"t-pay";
+      showToast("Theme updated");
+    });
+    themeWrap.appendChild(themeSel);
+    tdTheme.appendChild(themeWrap);
+    tr.appendChild(tdTheme);
+
+    // Pain + reason
+    const tdPain = document.createElement("td");
+    tdPain.style.minWidth = "220px";
+    const painDiv = document.createElement("div");
+    painDiv.className = "cell-pain editable"; painDiv.contentEditable = true;
+    painDiv.textContent = item.pain;
+    painDiv.addEventListener("blur", e => { item.pain = e.target.textContent.trim(); });
+    const reasonDiv = document.createElement("div");
+    reasonDiv.className = "cell-reason editable"; reasonDiv.contentEditable = true;
+    reasonDiv.textContent = item.reason;
+    reasonDiv.setAttribute("style","margin-top:4px;font-size:10px;color:var(--text-3);");
+    reasonDiv.addEventListener("blur", e => { item.reason = e.target.textContent.trim(); });
+    tdPain.appendChild(painDiv);
+    tdPain.appendChild(reasonDiv);
+    tr.appendChild(tdPain);
+
+    // Impact select
+    const tdImp = document.createElement("td");
+    const impWrap = document.createElement("div");
+    impWrap.className = "impact-select-wrap";
+    const impSel = document.createElement("select");
+    impSel.className = IMP_CLASS[item.impact]||"i-med";
+    ["High","Medium","Low"].forEach(v => {
+      const o = document.createElement("option");
+      o.value=v; o.textContent=v; if(v===item.impact) o.selected=true;
+      impSel.appendChild(o);
+    });
+    impSel.addEventListener("change", e => {
+      item.impact = e.target.value;
+      e.target.className = IMP_CLASS[item.impact]||"i-med";
+      showToast("Impact updated");
+    });
+    impWrap.appendChild(impSel);
+    tdImp.appendChild(impWrap);
+    tr.appendChild(tdImp);
+
+    // Effort input
+    const tdEff = document.createElement("td");
+    const effInput = document.createElement("input");
+    effInput.className = "effort-input"; effInput.type = "text";
+    effInput.placeholder = "S / M / L / XL"; effInput.value = item.effort||"";
+    effInput.addEventListener("change", e => { item.effort = e.target.value; });
+    tdEff.appendChild(effInput);
+    tr.appendChild(tdEff);
+
+    // Delete
+    const tdDel = document.createElement("td");
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn-del"; delBtn.textContent = "×";
+    delBtn.title = "Delete row";
+    delBtn.addEventListener("click", () => {
+      if(confirm(`Delete "${item.proposal}"?`)){
+        DATA = DATA.filter(d => d.id !== item.id);
+        renderTable();
+        showToast("Item deleted");
+      }
+    });
+    tdDel.appendChild(delBtn);
+    tr.appendChild(tdDel);
+
+    // DRAG EVENTS
+    tr.addEventListener("dragstart", e => {
+      dragSrcIdx = DATA.indexOf(item);
+      tr.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+    });
+    tr.addEventListener("dragend", () => {
+      tr.classList.remove("dragging");
+      document.querySelectorAll("tbody tr").forEach(r => r.classList.remove("drag-over"));
+    });
+    tr.addEventListener("dragover", e => {
+      e.preventDefault(); e.dataTransfer.dropEffect = "move";
+      document.querySelectorAll("tbody tr").forEach(r => r.classList.remove("drag-over"));
+      tr.classList.add("drag-over");
+    });
+    tr.addEventListener("drop", e => {
+      e.preventDefault();
+      const targetIdx = DATA.indexOf(item);
+      if(dragSrcIdx !== null && dragSrcIdx !== targetIdx){
+        const moved = DATA.splice(dragSrcIdx, 1)[0];
+        DATA.splice(targetIdx, 0, moved);
+        dragSrcIdx = null;
+        renderTable();
+        showToast("Row reordered");
+      }
+    });
+
+    tbody.appendChild(tr);
+  });
+}
+
+// ─── MODAL ───────────────────────────────────────────────────────────────────
+function openAddModal(){
+  document.getElementById("modalTitle").textContent = "Add New Item";
+  document.getElementById("mProposal").value = "";
+  document.getElementById("mPain").value = "";
+  document.getElementById("mReason").value = "";
+  document.getElementById("mEffort").value = "";
+  document.getElementById("mEvidence").value = "";
+  document.getElementById("mPriority").value = "3";
+  document.getElementById("mImpact").value = "Medium";
+  document.getElementById("mTheme").value = "Improved Flow";
+  document.getElementById("modalOverlay").classList.add("open");
+}
+function closeModal(){
+  document.getElementById("modalOverlay").classList.remove("open");
+}
+function saveModal(){
+  const proposal = document.getElementById("mProposal").value.trim();
+  if(!proposal){ alert("Proposal name is required."); return; }
+  DATA.push({
+    id: nextId++,
+    priority: parseInt(document.getElementById("mPriority").value),
+    proposal,
+    theme: document.getElementById("mTheme").value,
+    pain: document.getElementById("mPain").value.trim(),
+    reason: document.getElementById("mReason").value.trim(),
+    impact: document.getElementById("mImpact").value,
+    effort: document.getElementById("mEffort").value.trim(),
+    evidence: document.getElementById("mEvidence").value.trim()
+  });
+  closeModal();
+  renderTable();
+  showToast("Item added ✓");
+}
+document.getElementById("modalOverlay").addEventListener("click", e => {
+  if(e.target === document.getElementById("modalOverlay")) closeModal();
+});
+
+// ─── EXPORT ──────────────────────────────────────────────────────────────────
+function exportCSV(){
+  const headers = ["Priority","Proposal","Theme","Pain Point","Value/Impact","Dev Effort","Evidence"];
+  const rows = DATA.map(r => [
+    `P${r.priority}`, r.proposal, r.theme, r.pain, r.reason, r.effort||"", r.evidence
+  ].map(v => `"${String(v||"").replace(/"/g,'""')}"`).join(","));
+  const csv = [headers.join(","), ...rows].join("\n");
+  const a = document.createElement("a");
+  a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+  a.download = "colombia_lending_h2_prioritization.csv";
+  a.click();
+  showToast("CSV exported");
+}
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+renderTable();
+</script>
+</body>
+</html>
